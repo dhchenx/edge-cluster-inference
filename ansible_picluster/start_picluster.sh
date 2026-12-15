@@ -1,0 +1,1 @@
+ansible-playbook -i myhosts.yaml start_picluster.yaml

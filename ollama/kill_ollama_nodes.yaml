@@ -1,0 +1,14 @@
+- name: Find and kill a specific process
+  hosts: picluster # Replace with your target host group
+  # become: yes # Use become if you need root privileges to kill the process
+
+  tasks:
+    - name: Find process PIDs by name
+      shell: "ps aux | grep ollama | grep -v grep | awk '{print $2}'"
+      register: process_pids
+      changed_when: false # This task only retrieves information, not changes state
+
+    - name: Kill the process(es) if found
+      command: "kill -9 {{ item }}"
+      loop: "{{ process_pids.stdout_lines }}"
+      when: process_pids.stdout_lines | length > 0

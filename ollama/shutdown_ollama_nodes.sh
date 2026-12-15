@@ -1,0 +1,1 @@
+ansible-playbook -i myhosts.yaml shutdown_ollama_nodes.yaml

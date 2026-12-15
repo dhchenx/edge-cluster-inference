@@ -1,0 +1,1 @@
+ansible-playbook -i myhosts.yaml stop_ray_nodes.yaml

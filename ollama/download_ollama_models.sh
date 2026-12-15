@@ -1,0 +1,1 @@
+ansible-playbook -i myhosts.yaml download_ollama_models.yaml

@@ -1,0 +1,12 @@
+- name: Ollama Cluster (ndoes)
+  hosts: nodes
+  tasks:
+   - name: start all ollama ray nodes
+     shell: source /home/pi/Desktop/ray_project/.venv/bin/activate &&
+            ray stop
+     register: output
+     args:
+       executable: /bin/bash
+   - name: Display output
+     ansible.builtin.debug:
+        var: output.stdout 

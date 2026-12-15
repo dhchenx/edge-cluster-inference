@@ -1,0 +1,16 @@
+
+
+
+- name: Ollama Cluster (head)
+  hosts: controller
+  tasks:
+   - name: start ollama head node
+     shell: source /home/pi/Desktop/ray_project/.venv/bin/activate &&
+            ray start --head --port=6379
+
+     register: output
+     args:
+       executable: /bin/bash
+   - name: Display output
+     ansible.builtin.debug:
+        var: output.stdout 

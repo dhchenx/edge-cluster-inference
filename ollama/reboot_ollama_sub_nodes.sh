@@ -1,0 +1,1 @@
+ansible-playbook -i myhosts.yaml reboot_ollama_sub_nodes.yaml

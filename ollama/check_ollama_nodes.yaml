@@ -1,0 +1,16 @@
+- name: Verify ollama version
+  hosts: picluster
+  tasks:
+    - name: Get ollama version
+      ansible.builtin.command: ollama -v
+      register: versions
+    #- name: Get ollama models
+    #  ansible.builtin.command: ollama list
+    #  register: model_list
+    # output
+    - name: Display versions
+      ansible.builtin.debug:
+        var: versions.stdout # Access the standard output of the command
+    #- name: Display model lists
+    #  ansible.builtin.debug:
+    #    var: model_list.stdout # Access the standard output of the command

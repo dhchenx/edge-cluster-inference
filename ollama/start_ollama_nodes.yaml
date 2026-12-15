@@ -1,0 +1,15 @@
+
+
+- name: Ollama Cluster
+  hosts: picluster
+  tasks:
+   - name: start all ollama nodes
+     ansible.builtin.command: ollama serve
+     async: 3600
+     poll: 0
+     register: output
+     environment:
+        OLLAMA_HOST: 0.0.0.0:11434
+   - name: Display output
+     ansible.builtin.debug:
+       var: output.stdout 

@@ -1,0 +1,9 @@
+
+
+- name: Ollama Cluster
+  hosts: controller
+  tasks:
+   - name: download given models
+     ansible.builtin.command: ollama pull qwen3:0.6b
+     async: 3600
+     poll: 0

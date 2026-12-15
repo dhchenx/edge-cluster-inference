@@ -1,0 +1,5 @@
+- name: Verify Pi Host Connectivity
+  hosts: picluster
+  tasks:
+    - name: Ping all managed nodes
+      ansible.builtin.ping:

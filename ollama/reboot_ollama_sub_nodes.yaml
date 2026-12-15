@@ -1,0 +1,12 @@
+
+
+- name: Ollama Cluster
+  hosts: nodes
+  gather_facts: no
+  become: true
+  tasks:
+   - name: reboot all ollama sub nodes (not master)
+     ansible.builtin.reboot:
+       reboot_timeout: 600
+   - name: Verify connectivity after reboot
+     ansible.builtin.ping:

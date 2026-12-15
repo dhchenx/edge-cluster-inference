@@ -1,0 +1,27 @@
+
+
+- name: Pi cluster Nodes
+  hosts: nodes
+  tasks:
+   - name: start node worker
+     ansible.builtin.command: ~/Desktop/llama.cpp/build-rpc/bin/rpc-server -H 0.0.0.0 -p 50052
+     async: 3600
+     poll: 0
+
+- name: Pi cluster Master
+  hosts: controller
+  tasks:
+   - name: start master worker
+     ansible.builtin.command: ~/Desktop/llama.cpp/build/bin/rpc-server -H 0.0.0.0 -p 50052
+     async: 3600
+     poll: 0
+
+- name: Pi cluster Master
+  hosts: controller
+  tasks:
+   - ansible.builtin.wait_for:
+      timeout: 10
+   - name: start LLM
+     ansible.builtin.command: ~/Desktop/llama.cpp/build/bin/llama-server -m /home/pi/Desktop/DeepSeek-R1-gguf/DeepSeek-R1-Distill-Qwen-7B-Q4_K_M.gguf --host 0.0.0.0 --repeat-penalty 1.0 -n 2048 --rpc 192.168.1.220:50052,192.168.1.221:50052,192.168.1.222:50052,192.168.1.223:50052,192.168.1.224:50052,192.168.1.225:50052,192.168.1.226:50052,192.168.1.227:50052,192.168.1.228:50052,192.168.1.229:50052,192.168.1.230:50052 -ngl 99 --no-mmap
+     async: 3600
+     poll: 0

@@ -1,0 +1,138 @@
+
+from LLMNetwork import LLMNetwork,Task
+from PromptNetwork import PromptNetwork
+from AnswerNetwork import AnswerNetwork
+import random
+import networkx as nx
+import matplotlib.pyplot as plt
+from collections import defaultdict, deque
+from typing import List, Tuple, Dict
+
+class UnionFind:
+    def __init__(self, nodes):
+        self.parent = {n: n for n in nodes}
+    
+    def find(self, x):
+        if self.parent[x] != x:
+            self.parent[x] = self.find(self.parent[x])
+        return self.parent[x]
+    
+    def union(self, x, y):
+        px, py = self.find(x), self.find(y)
+        if px == py:
+            return False  # Cycle detected
+        self.parent[py] = px
+        return True
+
+def topological_groups(vertices, edges):
+    graph = defaultdict(list)
+    indegree = {v: 0 for v in vertices}
+    for u, v, _ in edges:
+        graph[u].append(v)
+        indegree[v] += 1
+
+    queue = deque([v for v in vertices if indegree[v] == 0])
+    groups = []
+    while queue:
+        layer = list(queue)
+        groups.append(layer)
+        for node in layer:
+            for neigh in graph[node]:
+                indegree[neigh] -= 1
+                if indegree[neigh] == 0:
+                    queue.append(neigh)
+        for node in layer:
+            queue.popleft()
+    return groups
+
+def filter_aov_edges_highperf(vertices, edges, threshold):
+    """
+    High-performance version:
+    - Keep edges >= threshold
+    - Use Union-Find to prevent cycles
+    - Return DAG edges + node groups
+    """
+    # Step 1: Filter edges by similarity
+    edges = [e for e in edges if e[2] >= threshold]
+    
+    # Step 2: Sort edges by similarity descending (keep higher similarity first)
+    edges.sort(key=lambda x: -x[2])
+    
+    # Step 3: Incrementally add edges if no cycle
+    uf = UnionFind(vertices)
+    final_edges = []
+    for u, v, sim in edges:
+        # Temporarily treat edge as undirected for Union-Find check
+        # If adding creates cycle, skip it
+        if uf.union(u, v):
+            final_edges.append((u, v, sim))
+    
+    # Step 4: Generate topological groups
+    groups = topological_groups(vertices, final_edges)
+    
+    return final_edges, groups
+
+def build_aov_network(vertices: List[str], edges: List[Tuple[int, int]]) -> nx.DiGraph:
+    """
+    Build a directed acyclic graph (AOV network) for sub-questions.
+    """
+    G = nx.DiGraph()
+    for i, q in enumerate(vertices):
+        G.add_node(i, label=vertices[i])
+    G.add_edges_from(edges)
+    return G
+
+def visualize_aov_network(G: nx.DiGraph,output_path=None):
+    """
+    Visualize the AOV network using NetworkX.
+    """
+    pos = nx.spring_layout(G, seed=42)
+    labels = nx.get_node_attributes(G, 'label')
+    
+    plt.figure(figsize=(12, 8))
+    nx.draw(G, pos, with_labels=True, labels=labels, node_size=3000,
+            node_color="skyblue", font_size=10, arrowsize=20, edge_color="gray")
+    plt.title("AOV Network of Questions")
+    if output_path!=None:
+        plt.savefig(output_path)
+
+if __name__=="__main__":
+    question = "How can AI improve breast cancer early detection and diagnosis?"
+    
+    pmt_net=PromptNetwork()
+    llm_net=LLMNetwork()
+    ans_net=AnswerNetwork()
+
+    # Step 1: get sub questions
+    sub_questions, llm_edges, G = pmt_net.generate_aov_LLM(question, '', '')
+    print("Sub-questions by LLM:")
+    for i, q in enumerate(sub_questions):
+        print(f"{i}. {q}")
+        
+    # Step 2: generate AOV network
+    edges, G, edge_sims = pmt_net.generate_aov_semantics(sub_questions, threshold=0.6)
+    print("Dependencies by semantics:")
+    for edge in edges:
+        print(f"{edge[0]}  -->  {edge[1]}")
+
+
+    # Step 3: Construct task network
+    t_vertices = [f'q{id+1}' for id in range(len(sub_questions))]
+    t_edges = [(t_vertices[edge[0]],t_vertices[edge[1]]) for edge in edges]
+    t_edge_sims= [(t_vertices[edge[0]],t_vertices[edge[1]],float(edge[2])) for edge in edge_sims]
+
+    t_edges, groups = filter_aov_edges_highperf(t_vertices, t_edge_sims, threshold=0.2)
+
+    # Define tasks
+    t_tasks=[]
+    for idx,q in enumerate(sub_questions):
+        task = Task(t_vertices[idx], client=llm_net.clients[random.randint(0, 9)], model="qwen2.5:0.5b", input=q, data={})
+        t_tasks.append(task)
+    print(t_vertices)
+    print(t_edges)
+    for t in t_tasks:
+        t.info()
+    # illustrate AOV network
+    visualize_aov_network(build_aov_network(t_vertices,edges=[(t_vertices.index(edge[0]),t_vertices.index(edge[1])) for edge in t_edges]),output_path='ollama/model_v1/output/AOV.png')
+
+    

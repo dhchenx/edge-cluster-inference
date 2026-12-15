@@ -1,0 +1,109 @@
+---
+- name: Deploy and start RPi5 Telemetry Agent on worker nodes
+  hosts: nodes
+  become: yes
+  vars:
+    # 如果你的 worker 节点使用了虚拟环境/conda，可修改此处的 python 路径
+    python_bin: /usr/bin/python3
+    remote_dir: /home/pi/telemetry
+    agent_root: /home/pi/Desktop/ansible_project/ollama/model_v2
+    agent_file: pi_telemetry_agent.py
+    service_name: pi-telemetry
+
+  tasks:
+    - name: 1. Ensure python3-psutil is installed (via apt for Bookworm compatibility)
+      ansible.builtin.apt:
+        name: python3-psutil
+        state: present
+        update_cache: yes
+      tags: [deploy]
+
+    - name: 2. Ensure user 'pi' is in 'video' group (required for vcgencmd)
+      ansible.builtin.user:
+        name: pi
+        groups: video
+        append: yes
+      tags: [deploy]
+
+    - name: 3. Create telemetry directory on worker nodes
+      ansible.builtin.file:
+        path: "{{ remote_dir }}"
+        state: directory
+        owner: pi
+        group: pi
+        mode: "0755"
+      tags: [deploy]
+
+    - name: 4. Copy pi_telemetry_agent.py to all worker nodes
+      ansible.builtin.copy:
+        src: "{{ agent_root }}/{{ agent_file }}"
+        dest: "{{ remote_dir }}/{{ agent_file }}"
+        owner: pi
+        group: pi
+        mode: "0755"
+      notify: Restart telemetry service
+      tags: [deploy]
+
+    - name: 5. Create systemd service unit for pi-telemetry
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/{{ service_name }}.service"
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Raspberry Pi 5 Hardware Telemetry Agent
+          After=network.target
+
+          [Service]
+          Type=simple
+          User=pi
+          WorkingDirectory={{ remote_dir }}
+          ExecStart={{ python_bin }} {{ remote_dir }}/{{ agent_file }}
+          Restart=always
+          RestartSec=3
+
+          [Install]
+          WantedBy=multi-user.target
+      notify: Restart telemetry service
+      tags: [deploy]
+
+    - name: 6. Enable and start pi-telemetry service
+      ansible.builtin.systemd:
+        name: "{{ service_name }}"
+        daemon_reload: yes
+        enabled: yes
+        state: started
+      tags: [deploy, start]
+
+    - name: 7. Wait for port 9101 to become ready
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 9101
+        timeout: 15
+      tags: [deploy, start, check]
+
+    - name: 8. Verify /metrics endpoint returns valid JSON
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:9101/metrics"
+        return_content: yes
+      register: metrics_resp
+      tags: [deploy, start, check]
+
+    - name: 9. Print node telemetry sample
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} ({{ ansible_host }}) -> {{ metrics_resp.json }}"
+      tags: [deploy, start, check]
+
+    # ---------- 可选：实验结束后停止服务的任务 ----------
+    - name: Stop and disable pi-telemetry service
+      ansible.builtin.systemd:
+        name: "{{ service_name }}"
+        enabled: no
+        state: stopped
+      tags: [never, stop]
+
+  handlers:
+    - name: Restart telemetry service
+      ansible.builtin.systemd:
+        name: "{{ service_name }}"
+        daemon_reload: yes
+        state: restarted

@@ -1,0 +1,1 @@
+ansible-playbook -i myhosts.yaml start_ray_nodes.yaml

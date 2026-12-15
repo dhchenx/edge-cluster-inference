@@ -1,0 +1,11 @@
+
+
+- name: Ollama Cluster
+  hosts: nodes
+  gather_facts: no
+  become: true
+  tasks:
+   - name: shutdown all ollama nodes (not master)
+     community.general.shutdown:
+   - name: Verify connectivity after shutdown
+     ansible.builtin.ping:

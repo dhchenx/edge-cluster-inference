@@ -1,0 +1,1 @@
+ansible-playbook -i myhosts.yaml check_ollama_node_models.yaml

@@ -1,0 +1,16 @@
+
+
+
+- name: Ollama Cluster (nodes)
+  hosts: nodes
+  tasks:
+   - name: start all ollama ray nodes
+     shell: source /home/pi/Desktop/ray_project/.venv/bin/activate &&
+            ray start --address='192.168.1.220:6379'
+
+     register: output
+     args:
+       executable: /bin/bash
+   - name: Display output
+     ansible.builtin.debug:
+        var: output.stdout 

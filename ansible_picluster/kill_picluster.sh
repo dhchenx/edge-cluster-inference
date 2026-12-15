@@ -1,0 +1,1 @@
+ansible-playbook -i myhosts.yaml kill_picluster.yaml
